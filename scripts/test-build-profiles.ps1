@@ -101,9 +101,19 @@ Reject-Unchanged 'new original plugin cannot be independently added to an old co
 $stale=New-Editor $profileB 'stale-backup'
 Copy-Item -LiteralPath (Join-Path $run 'fixture-1\window_size_plugin.dll') -Destination (Join-Path $stale 'aivoice2_window_size_original.dll')
 Reject-Unchanged 'old backup cannot be restored into a new complete core' $stale 'INCOMPATIBLE_ORIGINAL_BACKUP' -Uninstall
-Reject-Unchanged 'new install does not silently overwrite a stale backup' $stale 'INCOMPATIBLE_ORIGINAL_BACKUP'
-Copy-Item -LiteralPath $legacy -Destination (Join-Path $stale 'window_size_plugin.dll') -Force
-Reject-Unchanged 'known legacy bridge does not authorize a cross-version backup restore' $stale 'INCOMPATIBLE_ORIGINAL_BACKUP' -Uninstall
+$foreignTarget=New-Editor $profileB 'stale-backup-with-bridge-target'
+Copy-Item -LiteralPath (Join-Path $stale 'aivoice2_window_size_original.dll') -Destination (Join-Path $foreignTarget 'aivoice2_window_size_original.dll')
+Copy-Item -LiteralPath $legacy -Destination (Join-Path $foreignTarget 'window_size_plugin.dll') -Force
+Reject-Unchanged 'known legacy bridge does not authorize a cross-version backup restore' $foreignTarget 'INCOMPATIBLE_ORIGINAL_BACKUP' -Uninstall
+Reject-Unchanged 'migration requires the current verified factory DLL at the target' $foreignTarget 'INCOMPATIBLE_ORIGINAL_BACKUP'
+$result=Install $stale
+Check 'upgrade selects the current complete build and installs the bridge' ($result.profile_id -ceq $profileB.id -and (Get-FileHash -LiteralPath (Join-Path $stale 'window_size_plugin.dll')).Hash -eq $payloadHash)
+Check 'upgrade preserves the exact old factory DLL in a separate archive' ($result.archived_backup -and (Get-FileHash -LiteralPath $result.archived_backup).Hash -eq $profileA.files.'window_size_plugin.dll')
+Check 'upgrade keeps the current factory DLL as the live backup' ((Get-FileHash -LiteralPath (Join-Path $stale 'aivoice2_window_size_original.dll')).Hash -eq $profileB.files.'window_size_plugin.dll')
+$result=Install $stale
+Check 'repeating a migrated install does not create a second archive' (!$result.archived_backup -and @(Get-ChildItem -LiteralPath $stale -Filter '*.bak').Count -eq 1)
+$null=Install $stale -Uninstall
+Check 'uninstall after an upgrade restores the current factory DLL' ((Get-FileHash -LiteralPath (Join-Path $stale 'window_size_plugin.dll')).Hash -eq $profileB.files.'window_size_plugin.dll')
 
 $unknown=New-Editor $profileA 'unknown-replacement'
 Copy-Item -LiteralPath (Join-Path $unknown 'window_size_plugin.dll') -Destination (Join-Path $unknown 'aivoice2_window_size_original.dll')

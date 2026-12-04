@@ -1,5 +1,7 @@
 # 第三方工具与依赖
 
+[项目代码许可证](LICENSE) 为 GNU AGPL v3。本页许可分别适用于所列的第三方组件。
+
 运行时不分发 A.I.VOICE2、声库或许可文件；它们必须由用户合法安装。
 
 - [nlohmann/json](https://github.com/nlohmann/json/tree/v3.12.0)：MIT，仓库内 `tools/json.hpp` 自带版权声明，许可全文见 `drop-in/LICENSE.nlohmann-json.txt`。Bridge DLL 使用该库解析本地 JSON。

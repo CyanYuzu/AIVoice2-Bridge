@@ -1,9 +1,9 @@
 # A.I.VOICE2 Editor 根目录 DLL API Bridge
 
-普通用户可在 [Releases](https://github.com/CyanYuzu/AIVoice2-Bridge/releases) 下载预编译安装包。2.14.1 需要 0.1.1；旧 0.1.0 安装包只支持 2.13.0。
+普通用户可在 [Releases](https://github.com/CyanYuzu/AIVoice2-Bridge/releases) 下载预编译安装包。使用 0.1.2 安装包可在已验证的 2.13.0 或 2.14.1 上安装。若刚更新过 Editor，优先使用 ZIP 内的安装脚本，它会核对并处理旧版原厂 DLL 备份。
 首次安装、YMM4 配套使用、卸载和故障排查见 [完整使用说明](docs/INSTALLATION.md)。
 
-当前方案只有一个功能 DLL：`drop-in/window_size_plugin.dll`。
+API 由一个 DLL 提供，文件名为 `window_size_plugin.dll`。
 它替换原程序根目录同名插件，并转调原插件的备份 `aivoice2_window_size_original.dll`。
 正常打开原版 `aivoice.exe`，API 自动在该编辑器进程中可用。
 无需启动器、注入器、Python 服务或任何客户端程序保持运行；本 DLL 不启动任何进程。
@@ -38,7 +38,14 @@ DLL、打包产物和本机验收文件由构建/测试生成，不提交到源�
 本地 `evidence/` 保存原始分析和运行记录，未对外上传；公开验收摘要见
 [docs/validation-summary.json](docs/validation-summary.json)。仓库不分发原版程序、声库或许可文件。
 
-配套 YMM4 插件：[AIVoice2-Bridge-YMM4-plugin](https://github.com/CyanYuzu/AIVoice2-Bridge-YMM4-plugin)。
+## 接入其他应用
+
+- YMM4 直接通过命名管道连接 Editor。下载 [YMM4 语音插件](https://github.com/CyanYuzu/AIVoice2-Bridge-YMM4-plugin)。
+- AstrBot 通过 [AIVoiceBridge HTTP 适配器](https://github.com/CyanYuzu/AIVoiceBridge) 获取 WAV，通过 [AstrBot 参数插件](https://github.com/CyanYuzu/astrbot_plugin_aivoicebridge) 设置默认声库和参数。
+
+## 许可证
+
+Bridge 项目代码按 [GNU Affero General Public License v3](LICENSE) 授权。nlohmann/json 继续按 MIT 授权，其他第三方组件见 [第三方通知](THIRD_PARTY_NOTICES.md)。原厂 Editor、引擎和声库适用其各自许可。
 
 分析证据见 [docs/FINDINGS.md](docs/FINDINGS.md)，本部署验证见
 [docs/DROPIN-VALIDATION.md](docs/DROPIN-VALIDATION.md)。

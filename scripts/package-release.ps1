@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='0.1.1')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='0.1.2')
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
 $payload=Join-Path $projectRoot 'drop-in\window_size_plugin.dll'
@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Path $package -Force | Out-Null
 $files=@{
  'window_size_plugin.dll'=$payload
  'INSTALL.ps1'=(Join-Path $projectRoot 'drop-in\INSTALL.ps1')
+ 'LICENSE'=(Join-Path $projectRoot 'LICENSE')
  'SHA256.txt'=(Join-Path $projectRoot 'drop-in\SHA256.txt')
  'LICENSE.nlohmann-json.txt'=(Join-Path $projectRoot 'drop-in\LICENSE.nlohmann-json.txt')
  'README.md'=(Join-Path $projectRoot 'docs\INSTALLATION.md')

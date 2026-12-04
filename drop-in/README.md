@@ -6,8 +6,7 @@
 安装时关闭原编辑器。在原程序根目录，将原 `window_size_plugin.dll` 备份为
 `aivoice2_window_size_original.dll`，再将本目录的 `window_size_plugin.dll` 复制进去。
 正常打开原来的 `aivoice.exe` 即会加载桥接 DLL。原插件注册功能由备份原 DLL 继续完成。
-恢复时将备份复制回 `window_size_plugin.dll`。可选的 INSTALL.ps1 只执行这些文件操作，
-不启动编辑器，不创建自启动项、服务或其他程序。Program Files 的复制需要管理员权限。
+推荐使用包内 `INSTALL.ps1` 安装和卸载，它会检查当前构建并处理可识别的旧版备份。安装到 Program Files 需要管理员权限。
 
 部署新增的功能组件只有一个 DLL。DLL 不调用 CreateProcess、ShellExecute、Python，
 不需要启动器、注入器、独立服务器或客户端进程维持 API。

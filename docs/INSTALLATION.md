@@ -1,8 +1,7 @@
-# AIVoice2-Bridge 0.1.1 安装与使用
+# AIVoice2-Bridge 0.1.2 安装与使用
 
 下载页：[Releases](https://github.com/CyanYuzu/AIVoice2-Bridge/releases)。
-普通用户下载 **`AIVoice2-Bridge-0.1.1-win-x64.zip`**，不需要编译，也不要下载 GitHub 自动生成的 Source code 来安装。
-0.1.0 包仍只适用于 2.13.0，不能用修改哈希表的方式让旧 DLL 支持新编辑器。
+下载 **`AIVoice2-Bridge-0.1.2-win-x64.zip`**，解压后运行包内安装脚本。GitHub 的 Source code 压缩包用于构建。
 
 ## 适用环境
 
@@ -14,14 +13,16 @@
 
 ## 下载内容
 
+安装包附带第一方代码的 AGPL v3 许可及 nlohmann/json 的 MIT 许可。可获取与 DLL 对应的构建源码和脚本。[v0.1.2 对应源码](https://github.com/CyanYuzu/AIVoice2-Bridge/tree/v0.1.2)
+
 | 文件 | 用途 |
 |---|---|
-| `AIVoice2-Bridge-0.1.1-win-x64.zip` | 推荐，包含 DLL、安装/卸载脚本、说明、第三方许可与 DLL 校验值 |
+| `AIVoice2-Bridge-0.1.2-win-x64.zip` | 推荐，包含 DLL、安装/卸载脚本、说明、第三方许可与 DLL 校验值 |
 | `window_size_plugin.dll` | 单独的桥接 DLL，供熟悉手工安装的用户使用 |
 | `SHA256SUMS.txt` | Release 附件的 SHA-256 校验表 |
 
 安装包不包含原厂 Editor、原插件、引擎、声库或许可文件。
-下载后可用 `Get-FileHash .\AIVoice2-Bridge-0.1.1-win-x64.zip -Algorithm SHA256` 与校验表比较。
+下载后可用 `Get-FileHash .\AIVoice2-Bridge-0.1.2-win-x64.zip -Algorithm SHA256` 与校验表比较。
 ZIP 若在 Windows 属性中显示“解除锁定”，先解除后再解压到一个可写目录。
 包内 `editor-builds.json` 供安装检查使用，`COLLECT-DIAGNOSTICS.ps1` 供只读排障使用；两者都不需要复制进 Editor 根目录。
 
@@ -58,12 +59,18 @@ AIVoice2Editor\
 
 关闭 Editor，将原厂 `window_size_plugin.dll` **复制备份**为同目录的 `aivoice2_window_size_original.dll`，
 然后把 Release 的 `window_size_plugin.dll` 覆盖到原目录。不要把一个已经替换过的桥接 DLL 当作原厂备份。
-已验证原厂插件 SHA-256：`431767fa70d128427315b8b43a2be74a3da03a2d8a80679955522a917934ac4f`。
-已有备份时不要覆盖它；推荐使用上面的脚本完成核对。
+在 [构建目录](https://github.com/CyanYuzu/AIVoice2-Bridge/blob/main/configs/editor-builds.json) 核对 EXE、`data/app.so`、引擎和插件的 SHA-256。原厂插件指纹如下。
+
+| Editor | 原厂 `window_size_plugin.dll` SHA-256 |
+| --- | --- |
+| 2.13.0 | `431767fa70d128427315b8b43a2be74a3da03a2d8a80679955522a917934ac4f` |
+| 2.14.1 | `c36a58f89cea57deca1375065658444c70417f05abd1cfb2f5190f31b26db84b` |
+
+已有备份或刚升级 Editor 时使用安装脚本，让它核对文件属于同一构建。
 
 ## 用于 YMM4
 
-还需安装配套 [AIVoice2-Bridge YMM4 插件 v0.1.0](https://github.com/CyanYuzu/AIVoice2-Bridge-YMM4-plugin/releases/tag/v0.1.0)。
+还需安装配套 [AIVoice2-Bridge YMM4 插件](https://github.com/CyanYuzu/AIVoice2-Bridge-YMM4-plugin/releases)。
 打开 Editor 后，在 YMM4 的 **A.I.VOICE2 Bridge** 设置页执行“检查连接”“更新声库”，
 再在角色编辑器选择此引擎和实际声库，输入台词生成语音。完整步骤见插件的 Release 页面。
 这个组合直接连接 Editor 内的 DLL，不需要 AIVoiceBridge HTTP 服务或 AstrBot 插件。
@@ -86,7 +93,7 @@ AIVoice2Editor\
 上面是四个独立请求。`voice` 应取 `voices` 的实际 ID；`submit` 立即返回任务，轮询 `status`，
 直到 `succeeded` 后读取 `result.output_path` 指向的 WAV。输出默认在本用户的 `v2\outputs` 中，
 也可指定新的绝对 `.wav` 路径。每个任务使用新的 request_id；重试同一任务则保持 ID 和全部内容一致。
-完整参数、取消和恢复协议见安装包 `API.md`，或仓库 [API 文档](https://github.com/CyanYuzu/AIVoice2-Bridge/blob/main/drop-in/README.md)。协议仍为 2，YMM4 配套插件 0.1.0 的请求格式不变。
+完整参数、取消和恢复协议见安装包 `API.md`，或仓库 [API 文档](https://github.com/CyanYuzu/AIVoice2-Bridge/blob/main/drop-in/README.md)。协议仍为 2，已有客户端可继续使用相同的请求格式。
 
 ## 卸载、恢复与升级
 
@@ -98,12 +105,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\INSTALL.ps1 -Uninstall
 
 自定义目录时一并传入 `-EditorRoot`。也可手动把验证过的原厂备份复制回 `window_size_plugin.dll`。
 卸载恢复原插件，不删除声库、项目或许可；如仍使用 YMM4 插件，应改选其他引擎或一并卸载该插件。
-安装器只接受原厂插件、当前包或已知开发构建；遇到未知替换版会拒绝覆盖，先恢复原厂文件再安装。
+安装器只接受原厂插件、当前包或校验表中的已知桥接 DLL。遇到未知替换文件时，使用官方安装器恢复当前版本的原厂文件。
 升级原厂 Editor 前先卸载桥，升级后等待明确支持新版本的桥，不能跳过版本/哈希校验。
 
-旧安装器卸载后可能保留 `aivoice2_window_size_original.dll`。升级 Editor 后若报 `INCOMPATIBLE_ORIGINAL_BACKUP`，不要把该旧备份恢复到新版目录。
-先用官方安装器修复当前版本，确认 `window_size_plugin.dll` 已恢复为当前版本原厂文件，再将旧备份移到 Editor 目录之外保存，最后运行新版桥安装器。
-安装与卸载都会拒绝跨版本备份，失败前不会改写 Editor 文件。
+Editor 升级后可能换回当前版本的原厂 DLL，同时保留旧版的 `aivoice2_window_size_original.dll`。这种情况下直接运行 0.1.2 的安装脚本即可。
+脚本核对当前构建完整指纹及旧备份来源，将旧备份保留为 `aivoice2_window_size_original.dll.stale-旧版本-唯一编号.bak`，再建立当前版本的原厂备份。卸载只使用这个新备份。
+如果仍报 `INCOMPATIBLE_ORIGINAL_BACKUP`，先用官方安装器修复当前版本。确认恢复当前版本原厂 DLL 后，若脚本仍无法识别旧备份，把它保留到其他目录再安装。
 
 ## 常见问题与验证范围
 

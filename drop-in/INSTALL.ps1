@@ -6,6 +6,7 @@ $pluginFile='window_size_plugin.dll'
 $originalFile='aivoice2_window_size_original.dll'
 $observed=@{}
 $selected=$null
+$archivedBackup=$null
 $catalog=$null
 function Reject([string]$Code,[string]$Message){
  if($Code -in @('UNVERIFIED_EDITOR_BUILD','UNVERIFIED_EDITOR_PLUGIN','INCOMPATIBLE_ORIGINAL_BACKUP') -and $catalog){
@@ -68,8 +69,17 @@ try {
  $backupHash=if($backupExists){Hash-File $backup $originalFile}else{$null}
  $originalHash=if($backupExists){$backupHash}else{$currentHash}
  $matches=@($coreMatches|Where-Object {$_.files.$pluginFile -ceq $originalHash})
+ $staleProfile=$null
+ if(!$Uninstall -and $backupExists -and $matches.Count -eq 0){
+  $currentFactory=@($coreMatches|Where-Object {$_.files.$pluginFile -ceq $currentHash})
+  $oldFactory=@($catalog.verified_builds|Where-Object {$_.files.$pluginFile -ceq $backupHash})
+  if($currentFactory.Count -eq 1 -and $oldFactory.Count -eq 1){
+   $matches=$currentFactory
+   $staleProfile=$oldFactory[0]
+  }
+ }
  if($matches.Count -ne 1){
-  if($backupExists){Reject 'INCOMPATIBLE_ORIGINAL_BACKUP' "Original plugin backup $originalFile SHA256=$backupHash does not belong to the current verified editor core build. Restoration and installation refused; no editor files were changed. Restore the CURRENT version's factory plugin with the official installer, move the stale backup out of the Editor directory, then retry. Never restore an older backup into an updated Editor."}
+  if($backupExists){Reject 'INCOMPATIBLE_ORIGINAL_BACKUP' "Original plugin backup $originalFile SHA256=$backupHash does not belong to the current verified editor core build. Restoration and installation refused; no editor files were changed. Restore the CURRENT version's factory plugin with the official installer before retrying. If the backup is unrecognized, preserve it separately before reinstalling the bridge."}
   if($currentHash -cin @($catalog.known_bridge_sha256)){Reject 'BACKUP_MISSING' 'Original plugin backup is missing; a known bridge DLL cannot be used as an original backup.'}
   Reject 'UNVERIFIED_EDITOR_PLUGIN' "Unknown editor plugin version; installation refused. $pluginFile SHA256=$currentHash does not match the verified editor core build."
  }
@@ -97,7 +107,23 @@ try {
    ConvertTo-Json -Depth 5|Set-Content -LiteralPath $log -Encoding utf8
   exit 0
  }
- if(!$backupExists){Copy-Item -LiteralPath $target -Destination $backup}
+ if($staleProfile){
+  # Use the verified current stock DLL as the restore point and archive the old one atomically.
+  $tag=[guid]::NewGuid().ToString('N')
+  $pendingBackup="$backup.$tag.tmp"
+  $archive="$backup.stale-$($staleProfile.editor_version)-$tag.bak"
+  try {
+   [IO.File]::Copy($target,$pendingBackup)
+   if((Get-FileHash -LiteralPath $pendingBackup -Algorithm SHA256).Hash -ine $selected.files.$pluginFile -or
+      (Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash -ine $backupHash){
+    throw 'Original plugin or its stale backup changed during installation.'
+   }
+   [IO.File]::Replace($pendingBackup,$backup,$archive)
+   $archivedBackup=$archive
+  } finally {
+   if(Test-Path -LiteralPath $pendingBackup){Remove-Item -LiteralPath $pendingBackup}
+  }
+ }elseif(!$backupExists){Copy-Item -LiteralPath $target -Destination $backup}
  if((Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $selected.files.$pluginFile){throw 'Original plugin backup changed during installation.'}
  if($currentHash -cne $expectedPayload){
   try {Copy-Item -LiteralPath $payload -Destination $target -Force}
@@ -107,11 +133,11 @@ try {
   Copy-Item -LiteralPath $backup -Destination $target -Force
   throw 'Installed DLL verification failed; verified original restored.'
  }
- @{ok=$true;action='installed';profile_id=$selected.id;editor_version=$selected.editor_version;target=$target;backup=$backup;sha256=$expectedPayload;observed_files=$observed;at=(Get-Date).ToString('o')}|
+ @{ok=$true;action='installed';profile_id=$selected.id;editor_version=$selected.editor_version;target=$target;backup=$backup;sha256=$expectedPayload;archived_backup=$archivedBackup;observed_files=$observed;at=(Get-Date).ToString('o')}|
   ConvertTo-Json -Depth 5|Set-Content -LiteralPath $log -Encoding utf8
 } catch {
  $code=if($_.Exception.Data.Contains('code')){$_.Exception.Data['code']}else{'INSTALLATION_ERROR'}
- @{ok=$false;code=$code;message=$_.Exception.Message;profile_id=if($selected){$selected.id}else{$null};supported_versions=@($catalog.verified_builds.editor_version|Select-Object -Unique);supported_profiles=@($catalog.verified_builds|ForEach-Object {@{id=$_.id;editor_version=$_.editor_version}});observed_files=$observed;at=(Get-Date).ToString('o')}|
+ @{ok=$false;code=$code;message=$_.Exception.Message;profile_id=if($selected){$selected.id}else{$null};archived_backup=$archivedBackup;supported_versions=@($catalog.verified_builds.editor_version|Select-Object -Unique);supported_profiles=@($catalog.verified_builds|ForEach-Object {@{id=$_.id;editor_version=$_.editor_version}});observed_files=$observed;at=(Get-Date).ToString('o')}|
   ConvertTo-Json -Depth 5|Set-Content -LiteralPath $log -Encoding utf8
  Write-Error $_
  exit 1

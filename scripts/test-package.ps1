@@ -1,6 +1,6 @@
 param(
  [string]$OriginalPlugin,
- [string]$Version='0.1.1',
+ [string]$Version='0.1.2',
  [string]$EditorRoot='C:\Program Files\AI\AIVoice2\AIVoice2Editor'
 )
 $ErrorActionPreference='Stop'
@@ -11,7 +11,7 @@ $editor=Join-Path $run 'editor'
 New-Item -ItemType Directory -Path $package,$editor -Force|Out-Null
 $archive=Join-Path $projectRoot "dist\releases\$Version\AIVoice2-Bridge-$Version-win-x64.zip"
 Expand-Archive -LiteralPath $archive -DestinationPath $package
-$allowed=@('API.md','COLLECT-DIAGNOSTICS.ps1','INSTALL.ps1','LICENSE.nlohmann-json.txt','README.md','SHA256.txt','editor-builds.json','release.json','window_size_plugin.dll')
+$allowed=@('API.md','COLLECT-DIAGNOSTICS.ps1','INSTALL.ps1','LICENSE','LICENSE.nlohmann-json.txt','README.md','SHA256.txt','editor-builds.json','release.json','window_size_plugin.dll')
 $actual=@(Get-ChildItem -LiteralPath $package -File|Select-Object -ExpandProperty Name|Sort-Object)
 if(Compare-Object ($allowed|Sort-Object) $actual){throw 'Unexpected archive contents'}
 $catalog=Get-Content -LiteralPath (Join-Path $package 'editor-builds.json') -Raw|ConvertFrom-Json
@@ -75,7 +75,7 @@ function Run-Installer([int]$ExpectedExit=0,[switch]$Uninstall){
   if($process.ExitCode -ne $ExpectedExit){throw ('Installer exit '+$process.ExitCode+'; expected '+$ExpectedExit+': '+$stderr)}
  }finally{$process.Dispose()}
 }
-Check 'archive includes only distributable payload, build catalog and docs' ($actual.Count -eq 9)
+Check 'archive includes only distributable payload, build catalog and docs' ($actual.Count -eq $allowed.Count -and (Get-FileHash -LiteralPath (Join-Path $package 'LICENSE')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $projectRoot 'LICENSE')).Hash)
 Run-Installer
 $installed=Get-Content -LiteralPath (Join-Path $package 'installation-result.json') -Raw|ConvertFrom-Json
 Check 'installer selects the complete fixture build' ($installed.ok -and $installed.profile_id -ceq $selectedProfile.id)
