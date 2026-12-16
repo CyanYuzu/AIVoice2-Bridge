@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "validated_on": "2026-12-16",
+  "protocol": 2,
+  "bridge_version": "0.2.0",
+  "dll_sha256": "098250379cb224c533b90325e7d1dda31c8680a420a8bc02a3419320baeb00ad",
+  "dll_bytes": 539648,
+  "editor_version": "2.15.1",
+  "editor_build": "aivoice2-2.15.1-win-x64",
+  "editor_files": {
+    "aivoice.exe": "ccb0e9d03e93e380d189e96832f104bee635b500fe75e70db67592a95bda8aba",
+    "data/app.so": "8d120ce3c0dddefc82745957c3c8bebe6e1414259e558d7c1e0492e2ecad0824",
+    "Lib/AITalk/aitalk_engine.dll": "711aa449c58754bd89402093e077695e8e6175159623c8cf063b979aa3515c17",
+    "window_size_plugin.dll": "398ba5db8032636d34bd913ade0a3177e777887008699b9b61e1ae9cf2edbe6e"
+  },
+  "editor_version_check": false,
+  "editor_file_hash_check": false,
+  "aitalk_engine_same_hash_as_2_14_1": true,
+  "original_plugin_sha256": "398ba5db8032636d34bd913ade0a3177e777887008699b9b61e1ae9cf2edbe6e",
+  "voice_count": 8,
+  "synthesis": {
+    "passed": 77,
+    "total": 77
+  },
+  "restart_recovery": {
+    "passed": 14,
+    "total": 14
+  },
+  "installer_fixture_checks": {
+    "passed": 32,
+    "total": 32
+  },
+  "release_package_checks": {
+    "passed": 11,
+    "total": 11
+  },
+  "build_provenance_checks": {
+    "passed": 4,
+    "total": 4
+  },
+  "limitations": [
+    "Only A.I.VOICE2 Editor 2.15.1 was re-run with the 0.2.0 bridge in this pass",
+    "No whole-file Dart AOT equivalence proof for 2.15.1 data/app.so",
+    "Future official changes to plugin loading or the aitalk ABI may still require a bridge update"
+  ]
+}

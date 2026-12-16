@@ -1,5 +1,7 @@
 # 2.14.1 兼容性调查与修复
 
+> 注：本文记录 0.1.x 的版本/SHA 校验机制与当时的验证结果。0.2.0 已按官方多个版本未改动桥相关管线的实际情况取消 Editor 版本与文件哈希校验，当前方案见 [COMPATIBILITY-2.15.1.md](COMPATIBILITY-2.15.1.md)。
+
 调查日期：2026-10-26。对应 [issue #1](https://github.com/CyanYuzu/AIVoice2-Bridge/issues/1)。
 本次保持编辑器根目录单 DLL 和命名管道协议 2；没有新增运行器、客户端服务、注入器或许可补丁。
 

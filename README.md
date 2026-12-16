@@ -1,6 +1,9 @@
 # A.I.VOICE2 Editor 根目录 DLL API Bridge
 
-普通用户可在 [Releases](https://github.com/CyanYuzu/AIVoice2-Bridge/releases) 下载预编译安装包。使用 0.1.2 安装包可在已验证的 2.13.0 或 2.14.1 上安装。若刚更新过 Editor，优先使用 ZIP 内的安装脚本，它会核对并处理旧版原厂 DLL 备份。
+普通用户可在 [Releases](https://github.com/CyanYuzu/AIVoice2-Bridge/releases) 下载预编译安装包。当前版本为 **0.2.0**，面向 Windows x64。
+
+从 0.2.0 起，安装器和 DLL 不再核对 Editor 版本号，也不校验 `aivoice.exe`、`data/app.so`、`aitalk_engine.dll` 等文件的 SHA-256。只要官方没有改动桥依赖的插件入口与合成管线，更新 A.I.VOICE2 Editor 后可以继续使用同一个桥版本，不必等待新的桥发布。本版已在 **2.15.1** 上实测：8 个正版声库、77 项合成检查、14 项重启/恢复检查全部通过；官方 2.15.1 的 `aitalk_engine.dll` 与 2.14.1 保持了相同哈希。
+
 首次安装、YMM4 配套使用、卸载和故障排查见 [完整使用说明](docs/INSTALLATION.md)。
 
 API 由一个 DLL 提供，文件名为 `window_size_plugin.dll`。
@@ -11,6 +14,7 @@ API 由一个 DLL 提供，文件名为 `window_size_plugin.dll`。
 安装、卸载及完整协议见 [drop-in/README.md](drop-in/README.md)。
 安装只涉及备份和替换 DLL；关闭原编辑器后可手工复制，或以管理员身份执行
 `drop-in/INSTALL.ps1`。原厂 DLL 的完整备份必须保留在安装目录。
+安装器仍会校验自身桥 DLL 的 SHA-256；在 Editor 更新后，它会把旧的原厂备份归档，并用当前原厂插件建立新备份，但不会因为 Editor 版本或核心文件哈希不同而拒绝安装。
 
 API 是仅本机同一用户可访问的命名管道 `\\.\pipe\AIVoice2Bridge2-<编辑器PID>`。
 它提供声库枚举、原厂语音参数、WAV 合成、串行任务队列、状态查询、取消和恢复。
@@ -19,9 +23,12 @@ API 是仅本机同一用户可访问的命名管道 `\\.\pipe\AIVoice2Bridge2-<
 合成调用直接转接已逆向验证的原厂 `aitalk_engine.dll` 中的
 `ai_Talker_*`、`ai_TalkerConfig_*` 及音频回调；启动初始化与许可验证由原版编辑器完成。
 不重做合成引擎、不修改声库、不绕过激活。
-当前源码支持 A.I.VOICE2 Editor **2.13.0、2.14.1 / Windows x64** 的已验证完整文件组合。
-安装器与 DLL 共用 [构建目录](configs/editor-builds.json)，拒绝未知版本及新旧文件混装。
-2.14.1 的接口比较、隔离验证方法和升级注意事项见 [兼容性记录](docs/COMPATIBILITY-2.14.1.md)。
+当前源码面向 **A.I.VOICE2 Editor / Windows x64**。2.15.1 的验证记录见
+[COMPATIBILITY-2.15.1.md](docs/COMPATIBILITY-2.15.1.md)。
+只有官方改动 `window_size_plugin.dll` 入口、原插件注册方式或 `aitalk_engine.dll` 的 Talker ABI 时，才需要更新桥。
+0.1.x 使用的 Editor 版本/指纹白名单已移除；2.13.0、2.14.1 的原厂资料仍保留在
+[configs/editor-builds.json](configs/editor-builds.json) 供查阅，0.2.0 不再读取它，旧机制见
+[COMPATIBILITY-2.14.1.md](docs/COMPATIBILITY-2.14.1.md)。
 
 ## 从源码构建
 
@@ -35,8 +42,9 @@ API 是仅本机同一用户可访问的命名管道 `\\.\pipe\AIVoice2Bridge2-<
 ```
 
 DLL、打包产物和本机验收文件由构建/测试生成，不提交到源码仓库。
-本地 `evidence/` 保存原始分析和运行记录，未对外上传；公开验收摘要见
-[docs/validation-summary.json](docs/validation-summary.json)。仓库不分发原版程序、声库或许可文件。
+本地 `evidence/` 保存原始分析和运行记录，未对外上传；验收摘要见
+[COMPATIBILITY-2.15.1.md](docs/COMPATIBILITY-2.15.1.md) 及
+[compatibility-validation.json](docs/compatibility-validation.json)（2.13.0/2.14.1 历史记录）。仓库不分发原版程序、声库或许可文件。
 
 ## 接入其他应用
 
@@ -47,10 +55,11 @@ DLL、打包产物和本机验收文件由构建/测试生成，不提交到源�
 
 Bridge 项目代码按 [GNU Affero General Public License v3](LICENSE) 授权。nlohmann/json 继续按 MIT 授权，其他第三方组件见 [第三方通知](THIRD_PARTY_NOTICES.md)。原厂 Editor、引擎和声库适用其各自许可。
 
-分析证据见 [docs/FINDINGS.md](docs/FINDINGS.md)，本部署验证见
+原始分析见 [docs/FINDINGS.md](docs/FINDINGS.md)，0.1.0 的部署验证见
 [docs/DROPIN-VALIDATION.md](docs/DROPIN-VALIDATION.md)。
 
 源码：`src/dropin.cpp` 为 DLL 自动加载、原插件转调、API 与队列；
 `src/bridge.cpp` 为原厂引擎接口适配。`scripts/build-dropin.ps1` 仅编译 DLL。
-`scripts/test-dropin.ps1` 为开发验证脚本，通过当前 PowerShell 会话调用编辑器，
-不创建客户端应用，也不是运行依赖。
+`scripts/test-dropin.ps1`、`scripts/test-dropin-restart.ps1` 为实机验证脚本；
+`scripts/test-installer.ps1`、`scripts/test-package.ps1`、`scripts/test-build-provenance.ps1` 为夹具/打包测试。
+这些脚本不是运行依赖。

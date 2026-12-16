@@ -1,7 +1,7 @@
 // Loaded by the original editor's existing plugin import. No launcher or child process.
 #include "bridge.cpp"
-#include "generated-build-profiles.h"
 #include <bcrypt.h>
+#include <winver.h>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -16,10 +16,9 @@ static std::atomic<bool> ready{false};
 static json hostFault=nullptr,voiceCache=json::array(),limitCache=json::object();
 static HMODULE selfModule;
 static HANDLE stateLock=INVALID_HANDLE_VALUE;
-static const verified_builds::Profile* activeBuild=nullptr;
-static json observedBuildFiles=json::array();
-static std::once_flag buildSelection;
-static std::exception_ptr buildSelectionError;
+static std::string editorVersion="unknown";
+static std::string editorBuild="aivoice2-unknown-win-x64";
+static constexpr const char* abiProfile="aitalk-2.13.0-x64";
 static double timestamp(){return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();}
 static json errorInfo(const Fault& e){return {{"code",e.code},{"stage",e.stage},{"native_code",e.native},{"message",e.what()}};}
 static std::string sha256(const fs::path& path){
@@ -36,25 +35,17 @@ static std::string sha256(const fs::path& path){
   BCryptDestroyHash(hash);BCryptCloseAlgorithmProvider(alg,0);return result;
  }catch(...){if(hash)BCryptDestroyHash(hash);BCryptCloseAlgorithmProvider(alg,0);throw;}
 }
-static void verifyEditorBuild(const fs::path& editorRoot){
- std::call_once(buildSelection,[&]{
-  try{
-   std::map<std::wstring,std::string> digests;
-   for(const auto& profile:verified_builds::profiles)for(const auto& pin:profile.pins){
-    if(digests.count(pin.file))continue;
-    auto file=editorRoot/pin.file;
-    if(!fs::is_regular_file(file)){digests.emplace(pin.file,"");observedBuildFiles.push_back({{"file",utf8(fs::path(pin.file))},{"missing",true}});continue;}
-    auto digest=sha256(file);digests.emplace(pin.file,digest);observedBuildFiles.push_back({{"file",utf8(fs::path(pin.file))},{"sha256",digest}});
-   }
-   for(const auto& profile:verified_builds::profiles){
-    bool matches=true;for(const auto& pin:profile.pins)if(digests.at(pin.file)!=pin.sha256){matches=false;break;}
-    if(matches){activeBuild=&profile;break;}
-   }
-   if(!activeBuild)throw Fault("UNVERIFIED_EDITOR","integrity",0,"No verified Editor build matches the complete file set. Run collect-editor-diagnostics.ps1; do not replace individual hashes.");
-   if(std::string(activeBuild->abi_profile)!="aitalk-2.13.0-x64")throw Fault("UNVERIFIED_ABI","integrity",0,"This bridge has no validated adapter for the selected ABI profile.");
-  }catch(...){buildSelectionError=std::current_exception();}
- });
- if(buildSelectionError)std::rethrow_exception(buildSelectionError);
+static std::string productVersion(const fs::path& path){
+ DWORD ignored=0;const DWORD size=GetFileVersionInfoSizeW(path.c_str(),&ignored);
+ if(!size)return {};
+ std::vector<unsigned char> block(size);
+ if(!GetFileVersionInfoW(path.c_str(),0,size,block.data()))return {};
+ VS_FIXEDFILEINFO* info=nullptr;UINT length=0;
+ if(!VerQueryValueW(block.data(),L"\\",reinterpret_cast<LPVOID*>(&info),&length)||!info||length<sizeof(VS_FIXEDFILEINFO))return {};
+ const unsigned parts[]={HIWORD(info->dwProductVersionMS),LOWORD(info->dwProductVersionMS),HIWORD(info->dwProductVersionLS),LOWORD(info->dwProductVersionLS)};
+ int last=3;while(last>2&&parts[last]==0)--last;
+ std::string version;for(int i=0;i<=last;i++){if(i)version+='.';version+=std::to_string(parts[i]);}
+ return version;
 }
 static void journal(const fs::path& path,const json& value){
  auto tmp=path;tmp+=L".tmp";auto data=value.dump(-1,' ',false,json::error_handler_t::replace);
@@ -82,7 +73,7 @@ static bool terminal(const std::string& s){return s=="succeeded"||s=="failed"||s
 static json health(){
  std::lock_guard<std::mutex> lock(jobsMutex);
  return {{"pid",GetCurrentProcessId()},{"protocol",2},{"deployment","editor-drop-in-dll"},{"backend","original-engine-in-editor"},{"ready",ready.load()},{"busy",busy.load()},{"fault",hostFault},{"queued",pending.size()},{"child_processes_started",0},
- {"editor_build",activeBuild?json(activeBuild->id):json(nullptr)},{"editor_version",activeBuild?json(activeBuild->editor_version):json(nullptr)},{"abi_profile",activeBuild?json(activeBuild->abi_profile):json(nullptr)}};
+ {"editor_build",editorBuild},{"editor_version",editorVersion},{"abi_profile",abiProfile}};
 }
 static json route(const json& r){
  auto op=r.at("op").get<std::string>();
@@ -186,7 +177,9 @@ static DWORD WINAPI initializeHost(void*){
   root=fs::path(exe).parent_path();auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);if(!n||n>=32768)return 1;
   stateRoot=fs::path(local)/"AIVoice2Bridge"/"v2";fs::create_directories(stateRoot/"jobs");fs::create_directories(stateRoot/"outputs");
   stateLock=CreateFileW((stateRoot/"host.lock").c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(stateLock==INVALID_HANDLE_VALUE)return 1;
-  verifyEditorBuild(root);
+  auto version=productVersion(root/"aivoice.exe");
+  if(!version.empty())editorVersion=version;
+  editorBuild="aivoice2-"+editorVersion+"-win-x64";
   for(auto& entry:fs::directory_iterator(stateRoot/"jobs"))if(entry.path().extension()==L".json"){
    std::ifstream f(entry.path());json j;f>>j;f.close();std::string id=j.at("id");
    if(id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos||entry.path().stem()!=fs::u8path(id))throw std::runtime_error("Invalid task journal name");
@@ -199,14 +192,14 @@ static DWORD WINAPI initializeHost(void*){
   std::vector<std::pair<double,std::string>> ordered;for(auto& item:jobs)if(item.second["state"]=="queued")ordered.emplace_back(item.second["created"].get<double>(),item.first);
   std::sort(ordered.begin(),ordered.end());for(auto& item:ordered)pending.push_back(item.second);
   auto server=CreateThread(nullptr,0,dropinServe,nullptr,0,nullptr);if(!server)throw std::runtime_error("Could not start in-process pipe listener");CloseHandle(server);
-  journal(stateRoot/"editor-session.json",{{"pid",GetCurrentProcessId()},{"protocol",2},{"deployment","editor-drop-in-dll"},{"pipe","\\\\.\\pipe\\AIVoice2Bridge2-"+std::to_string(GetCurrentProcessId())},{"exe_path",utf8(fs::path(exe))},{"editor_build",activeBuild->id},{"editor_version",activeBuild->editor_version}});
+  journal(stateRoot/"editor-session.json",{{"pid",GetCurrentProcessId()},{"protocol",2},{"deployment","editor-drop-in-dll"},{"pipe","\\\\.\\pipe\\AIVoice2Bridge2-"+std::to_string(GetCurrentProcessId())},{"exe_path",utf8(fs::path(exe))},{"editor_build",editorBuild},{"editor_version",editorVersion}});
   for(;;){
    engine=GetModuleHandleW(L"aitalk_engine.dll");
    if(engine){try{auto v=dispatch({{"op","voices"}}),p=dispatch({{"op","parameters"}});std::lock_guard<std::mutex> lock(jobsMutex);voiceCache=v;limitCache=p;hostFault=nullptr;ready=true;break;}catch(const Fault& e){std::lock_guard<std::mutex> lock(jobsMutex);hostFault=errorInfo(e);}}
    Sleep(1000);
   }
   return workQueue(nullptr);
- }catch(const Fault& e){std::lock_guard<std::mutex> lock(jobsMutex);hostFault=errorInfo(e);if(e.code=="UNVERIFIED_EDITOR")hostFault["observed_files"]=observedBuildFiles;}
+ }catch(const Fault& e){std::lock_guard<std::mutex> lock(jobsMutex);hostFault=errorInfo(e);}
  catch(const std::exception& e){std::lock_guard<std::mutex> lock(jobsMutex);hostFault={{"code","HOST_INITIALIZATION_ERROR"},{"message",e.what()}};}
  try{if(!stateRoot.empty())journal(stateRoot/"last-fault.json",hostFault);}catch(...){}
  return 1;
@@ -215,19 +208,6 @@ extern "C" __declspec(dllexport) unsigned AIVoice2Bridge_GetProtocolVersion(){re
 extern "C" __declspec(dllexport) void WindowSizePluginRegisterWithRegistrar(void* registrar){
  wchar_t path[32768]{};GetModuleFileNameW(selfModule,path,32768);
  auto original=fs::path(path).parent_path()/L"aivoice2_window_size_original.dll";
- try{verifyEditorBuild(original.parent_path());}
- catch(const std::exception& e){
-  // Do not load an unverified backup while the initializer is validating in parallel.
-  try{
-   std::lock_guard<std::mutex> lock(jobsMutex);
-   const auto* fault=dynamic_cast<const Fault*>(&e);
-   hostFault=fault?errorInfo(*fault):json{{"code","HOST_INITIALIZATION_ERROR"},{"message",e.what()}};
-   hostFault["observed_files"]=observedBuildFiles;
-   wchar_t local[32768]{};auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
-   if(n&&n<32768){auto faultRoot=fs::path(local)/"AIVoice2Bridge"/"v2";fs::create_directories(faultRoot);journal(faultRoot/"last-fault.json",hostFault);}
-  }catch(...){}
-  return;
- }
  auto module=LoadLibraryExW(original.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
  auto forward=module?reinterpret_cast<void(*)(void*)>(GetProcAddress(module,"WindowSizePluginRegisterWithRegistrar")):nullptr;
  if(!forward){RaiseFailFastException(nullptr,nullptr,0);return;}

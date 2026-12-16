@@ -1,12 +1,13 @@
 # 仅 DLL 的编辑器内 API Bridge
 
-适用：已验证完整文件组合的 A.I.VOICE2 Editor 2.13.0、2.14.1，Windows x64。
-版本名相同但文件组合不同仍会拒绝。安装器与 DLL 的指纹来自同一份 `configs/editor-builds.json`；DLL 内嵌配置，运行时不需要额外 JSON 文件。
+适用：A.I.VOICE2 Editor / Windows x64，已安装并授权目标声库。2.13.0、2.14.1、2.15.1 已有运行验证。
+从 0.2.0 起，DLL 与安装器不校验 Editor 版本号或核心文件 SHA-256；只要官方未改动原插件入口和 `aitalk_engine.dll` 的合成 ABI，同一个桥版本可以跨 Editor 更新继续使用。当前 2.15.1 的验证见
+[COMPATIBILITY-2.15.1.md](https://github.com/CyanYuzu/AIVoice2-Bridge/blob/main/docs/COMPATIBILITY-2.15.1.md)。
 
 安装时关闭原编辑器。在原程序根目录，将原 `window_size_plugin.dll` 备份为
 `aivoice2_window_size_original.dll`，再将本目录的 `window_size_plugin.dll` 复制进去。
 正常打开原来的 `aivoice.exe` 即会加载桥接 DLL。原插件注册功能由备份原 DLL 继续完成。
-推荐使用包内 `INSTALL.ps1` 安装和卸载，它会检查当前构建并处理可识别的旧版备份。安装到 Program Files 需要管理员权限。
+推荐使用包内 `INSTALL.ps1` 安装和卸载，它会按文件内容识别桥接 DLL，处理 Editor 更新后留下的旧备份，并保留当前原厂插件作为还原点；安装到 Program Files 需要管理员权限。
 
 部署新增的功能组件只有一个 DLL。DLL 不调用 CreateProcess、ShellExecute、Python，
 不需要启动器、注入器、独立服务器或客户端进程维持 API。
@@ -15,7 +16,9 @@
 ## 对外协议
 
 协议仍为 2，已有 YMM4 插件与命名管道调用方无需更换请求格式。
-`health` 额外返回 `editor_build`、`editor_version`、`abi_profile`，用于确认实际承载的编辑器构建。
+`health` 额外返回 `editor_build`、`editor_version`、`abi_profile`，用于说明实际承载的编辑器。
+`editor_version` 从 `aivoice.exe` 的文件产品版本动态读取，`editor_build` 按 `aivoice2-<version>-win-x64` 生成；这些字段只用于报告和排障，不参与启动或安装门禁。
+`abi_profile` 标识桥内的引擎适配器（当前为 `aitalk-2.13.0-x64`，已在 2.14.1 与 2.15.1 上继续使用）。
 
 本地命名管道：`\\.\pipe\AIVoice2Bridge2-<编辑器PID>`，仅允许本机同一用户访问。
 发现文件：`%LOCALAPPDATA%\AIVoice2Bridge\v2\editor-session.json`。
@@ -25,7 +28,7 @@
 
 | op | 请求内容 | 功能 |
 |---|---|---|
-| health / ping | 仅 op | ready、pid、fault、队列数量 |
+| health / ping | 仅 op | ready、pid、fault、队列数量、编辑器版本 |
 | voices | 仅 op | 正版声库 ID、名称、采样率、风格标签 |
 | parameters | 仅 op | 原引擎参数边界、默认参数 |
 | submit | request_id,text,voice,parameters,output_path,language | 提交合成，立即返回任务 |
@@ -50,4 +53,4 @@
 正常启动与授权由原编辑器完成。桥不调用原厂初始化/认证函数，不修改许可或声库。
 使用独立 Talker，API 文本合成不宣称等同于编辑器的全部逐音素项目调谐。
 
-当前验证范围详见工作区 docs/DROPIN-VALIDATION.md。
+如果官方更新改动了插件入口或引擎 ABI，API 可能报告 `ABI_MISMATCH`、`EDITOR_NOT_READY` 或无法创建命名管道；此时才需要更新桥。当前验证范围见仓库 `docs/COMPATIBILITY-2.15.1.md` 与 `docs/compatibility-validation.json`。
